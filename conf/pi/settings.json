@@ -1,0 +1,8 @@
+{
+  "defaultProvider": "models-corp",
+  "defaultModel": "cb-inkling-2-small",
+  "defaultThinkingLevel": "high",
+  "thinkingBudgets": {
+    "high": 16384
+  }
+}

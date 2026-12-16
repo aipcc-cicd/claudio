@@ -1,0 +1,60 @@
+name: Claudio Pi candidate
+on:
+  push:
+    branches: [claudio-pi]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: quay.io/aipcc-cicd/claudio:pi-${{ github.sha }}
+
+jobs:
+  candidate:
+    if: github.repository == 'aipcc-cicd/claudio'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build and smoke-test
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y podman buildah
+          make oci-build IMAGE_NAME="$IMAGE-$ARCH" SOURCE_COMMIT="$GITHUB_SHA"
+          make smoke-test IMAGE_NAME="$IMAGE-$ARCH"
+      - uses: docker/login-action@v4
+        with:
+          registry: quay.io
+          username: ${{ secrets.QUAY_USERNAME }}
+          password: ${{ secrets.QUAY_PASSWORD }}
+      - run: podman push "$IMAGE-${{ matrix.arch }}"
+
+  manifest:
+    needs: candidate
+    runs-on: ubuntu-24.04
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y podman buildah
+      - uses: docker/login-action@v4
+        with:
+          registry: quay.io
+          username: ${{ secrets.QUAY_USERNAME }}
+          password: ${{ secrets.QUAY_PASSWORD }}
+      - name: Publish Pi manifest only
+        run: |
+          podman manifest create "$IMAGE"
+          for arch in amd64 arm64; do
+            podman manifest add "$IMAGE" "docker://$IMAGE-$arch"
+          done
+          podman manifest push --all --digestfile digest "$IMAGE" "docker://$IMAGE"
+          echo "$IMAGE@$(<digest)" >> "$GITHUB_STEP_SUMMARY"

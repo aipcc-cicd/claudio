@@ -1,0 +1,25 @@
+{
+  "providers": {
+    "models-corp": {
+      "baseUrl": "https://models.corp.redhat.com/oai/v1",
+      "api": "openai-completions",
+      "apiKey": "!cat /run/secrets/claudio-models-corp",
+      "models": [
+        {
+          "id": "cb-inkling-2-small",
+          "name": "Inkling 2 Small",
+          "reasoning": true,
+          "maxTokens": 32768,
+          "compat": {
+            "supportsDeveloperRole": false,
+            "supportsStore": false,
+            "supportsReasoningEffort": true,
+            "thinkingFormat": "openai",
+            "thinkingTokenBudgetField": "thinking_token_budget",
+            "maxTokensField": "max_tokens"
+          }
+        }
+      ]
+    }
+  }
+}

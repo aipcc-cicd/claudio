@@ -1,5 +1,8 @@
 # claudio
 
+> **claudio-pi branch:** See [PI.md](PI.md) for the headless Pi build and runtime.
+> The instructions below describe the legacy Claude Code image.
+
 OCI image to make claude code portable; the model is being setup to use through Google Vertex AI API.
 
 Additional functionality is provided through the [productization-skills marketplace](https://github.com/opendatahub-io/productization-skills).

@@ -36,12 +36,9 @@ CS_REF  ?= v0.9.1
 CS_REPO ?= https://github.com/opendatahub-io/productization-skills.git
 # Resolve the remote HEAD SHA for the skills ref so the build cache
 # invalidates automatically when the PR/branch gets new commits.
-CS_CACHE_KEY_CMD = $(if $(filter pr,$(CS_REF_TYPE)), \
-	git ls-remote $(CS_REPO) "refs/pull/$(CS_REF)/head" | cut -f1, \
-	git ls-remote $(CS_REPO) "$(CS_REF)" | head -1 | cut -f1)
-CS_CACHE_KEY ?= $(shell $(CS_CACHE_KEY_CMD))
-
-CS_BUILD_ARGS = --build-arg CS_REF=$(CS_REF) --build-arg CS_REF_TYPE=$(CS_REF_TYPE) --build-arg CS_CACHE_KEY=$(CS_CACHE_KEY)
+CS_REF_PATH = $(if $(filter pr,$(CS_REF_TYPE)),pull/$(CS_REF)/head,$(if $(filter branch,$(CS_REF_TYPE)),heads/$(CS_REF),tags/$(CS_REF)))
+CS_CACHE_KEY ?= $(shell git ls-remote $(CS_REPO) "refs/$(CS_REF_PATH)" "refs/$(CS_REF_PATH)^{}" | tail -1 | cut -f1)
+CS_BUILD_ARGS = --build-arg SKILLS_REV=$(CS_CACHE_KEY)
 IMAGE_BUILD_ARGS = $(CS_BUILD_ARGS) --build-arg SOURCE_COMMIT=$(SOURCE_COMMIT) --build-arg SOURCE_URL=$(SOURCE_URL)
 
 # Build actions
@@ -78,5 +75,4 @@ oci-push:
 
 smoke-test:
 	@echo "=== Smoke testing $(IMAGE_NAME) ==="
-	${CONTAINER_MANAGER} run --rm -v $(CURDIR)/scripts/smoke-test.sh:/tmp/smoke-test.sh:ro \
-		--entrypoint bash $(IMAGE_NAME) /tmp/smoke-test.sh
+	bash scripts/smoke-test-pi.sh "$(IMAGE_NAME)"
