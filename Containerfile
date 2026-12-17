@@ -25,7 +25,10 @@ RUN git init /usr/local/share/productization-skills \
 # symlink in v0.9.1 is dangling. Install the remaining requirements together.
 RUN cd /usr/local/share/productization-skills/productization-plugin/tools \
     && pip3 install --no-cache-dir -r python/pmc-discovery-requirements.txt -r python/slack-requirements.txt
-ENV INSTALL_DIR=/usr/local/bin
+# OpenShell seeds /sandbox as the workload UID/GID. Keep private installer
+# state (gh, acli, gcloud) out of that tree, not world-readable.
+ENV INSTALL_DIR=/usr/local/bin HOME=/tmp/claudio-build-home
+RUN mkdir -p "$HOME"
 RUN cd /usr/local/share/productization-skills/productization-plugin/tools \
     && bash kubectl/install.sh && bash kubectl-ka/install.sh
 RUN cd /usr/local/share/productization-skills/productization-plugin/tools \
@@ -41,7 +44,10 @@ RUN case "$TARGETARCH" in amd64) arch=x86_64 ;; arm64) arch=arm ;; *) exit 1 ;; 
     && curl -fsSL --retry 2 "https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-${GCLOUD_V}-linux-${arch}.tar.gz" -o /tmp/gcloud.tar.gz \
     && tar -xzf /tmp/gcloud.tar.gz -C /opt && rm /tmp/gcloud.tar.gz \
     && ln -s /opt/google-cloud-sdk/bin/gcloud /usr/local/bin/gcloud \
-    && gcloud version
+    && gcloud version \
+    && rm -rf /tmp/claudio-build-home
+ENV HOME=/sandbox
+
 # Cloud provisioning is opt-in: keep the skill and its provider cache together.
 ARG INSTALL_MAPT=false
 RUN cd /usr/local/share/productization-skills/productization-plugin && \
@@ -52,10 +58,9 @@ RUN cd /usr/local/share/productization-skills/productization-plugin && \
       *) echo "INSTALL_MAPT must be true or false" >&2; exit 1 ;; \
     esac
 
-# Installers create root-owned state in the inherited runtime HOME.
-RUN chown -R 1001:0 /sandbox/.config && chmod -R g=u /sandbox/.config \
-    && mkdir -p /sandbox/.pi/agent && chown -R 1001:0 /sandbox/.pi \
-    && chmod -R g=u /sandbox/.pi
+RUN mkdir -p /sandbox/.config /sandbox/.pi/agent \
+    && chown -R 1001:0 /sandbox/.config /sandbox/.pi \
+    && chmod -R g=u /sandbox/.config /sandbox/.pi
 COPY scripts/run-pi.py /usr/local/bin/run-pi.py
 COPY conf/pi/ /sandbox/.pi/agent/
 ARG SOURCE_COMMIT

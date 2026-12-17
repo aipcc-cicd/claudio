@@ -2,6 +2,18 @@
 # Exercise the built image's command with a loopback-only streaming provider.
 set -euo pipefail
 image=${1:-localhost/claudio-pi:dev}
+# OpenShell copies the image workspace before mounting it, without group 0.
+podman run --rm -i --user 23456:23456 --network none --entrypoint python3 "$image" - <<'PY'
+from pathlib import Path
+import shutil
+
+assert Path.home() == Path("/sandbox")
+workspace = Path("/tmp/seeded-workspace")
+shutil.copytree("/sandbox", workspace, symlinks=True)
+assert (workspace / ".pi/agent/models.json").is_file()
+print("PASS: workspace readable by arbitrary UID/GID")
+PY
+
 entrypoint=$(podman image inspect --format '{{json .Config.Entrypoint}}' "$image")
 podman run --rm -i --user 23456:0 --network none --entrypoint python3 "$image" - "$entrypoint" "${INSTALL_MAPT:-false}" <<'PY'
 import json
